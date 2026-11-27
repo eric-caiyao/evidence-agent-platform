@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Evidence Agent Platform：证据驱动的轻量智能体平台。通过结构化因果链、交互证据图谱、逐环验证与完成门禁，让调查过程和结论可追溯、可复核。">
+  <meta name="theme-color" content="#102d35">
+  <meta property="og:title" content="Evidence Agent Platform · 让结论有据可循">
+  <meta property="og:description" content="平台掌握 Agent Loop，以结构化证据、竞争假设与因果链驱动调查。Python · FastAPI · SQLite。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://eric-caiyao.github.io/evidence-agent-platform/">
+  <title>Evidence Agent Platform · 让结论有据可循</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./site.css">
+  <script src="./site.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">跳转至主要内容</a>
+<header class="header">
+  <a class="brand" href="#" aria-label="Evidence Agent Platform 首页"><span class="brand-symbol">E<span></span></span><span>Evidence Agent<span class="brand-sub">PLATFORM</span></span></a>
+  <nav aria-label="主要导航"><a href="#capabilities">核心能力</a><a href="#demo">调查演示</a><a href="#architecture">架构</a><a href="#start">快速开始</a></nav>
+  <a class="nav-github" href="https://github.com/eric-caiyao/evidence-agent-platform">GitHub</a>
+</header>
+<main id="main">
+  <section class="hero wrap">
+    <div class="hero-copy"><div class="eyebrow"><span class="edition">MVP</span> EVIDENCE-DRIVEN AGENT PLATFORM</div>
+      <h1>让每一个结论，<br>都有<span>证据可循。</span></h1>
+      <p class="lead">从一个值得怀疑的假设，到一条可以复核的因果链。<br class="desktop-break">让 Agent 的调查过程、证据来源与结论依据，都清楚可见。</p>
+      <div class="hero-actions"><a class="button primary" href="#demo">探索调查演示</a><a class="button secondary" href="https://github.com/eric-caiyao/evidence-agent-platform">查看项目源码</a></div>
+      <div class="techline"><span>Python / FastAPI</span><span>SQLite 本地持久化</span><span>MIT License</span></div>
+    </div>
+    <div class="hero-workspace" aria-label="订单服务延迟调查的模拟工作区">
+      <div class="window-head"><span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Evidence Workspace</span><span class="local-tag">模拟场景</span></div>
+      <div class="workspace-content"><div class="workspace-caption">INVESTIGATION / 订单服务</div><div class="workspace-title"><h2>P99 延迟为什么升高？</h2><span class="pill supported">证据满足</span></div>
+        <div class="mini-hypothesis"><span>H001</span><p>数据库资源饱和是最初根因</p><b class="weakened">已削弱</b></div>
+        <div class="mini-hypothesis active"><span>H002</span><p>上游超时引发重试风暴</p><b>获支持</b></div>
+        <div class="mini-hypothesis"><span>H003</span><p>应用线程池耗尽</p><b class="investigating">调查中</b></div>
+        <div class="hero-chain" aria-label="从上游超时到服务延迟的三环因果链"><div><i></i><b>上游超时</b><small>09:01:55</small></div><div><i></i><b>重试放大</b><small>09:02:11</small></div><div><i></i><b>数据库饱和</b><small>09:04:03</small></div><div><i></i><b>P99 升高</b><small>09:04:20</small></div></div>
+        <div class="workspace-foot"><span>✓ 时序、环节证据与上游依赖已检查</span><span>3 个因果环节</span></div>
+      </div>
+    </div>
+  </section>
+  <div class="principle-strip"><div class="wrap"><p>结论要有依据。<span>依据变化，结论也要重新审视。</span></p><span>Evidence → Verification → Conclusion</span></div></div>
+  <section id="capabilities" class="section wrap">
+    <div class="section-heading"><div class="eyebrow">BUILT AROUND EVIDENCE</div><h2>把调查过程，变成可以检查的状态。</h2><p>证据、假设、因果关系和验证结果各自有据可查，帮助发现结论中的缺口。</p></div>
+    <div class="feature-grid">
+      <article><span class="feature-mark" aria-hidden="true">↻</span><h3>平台掌握调查节奏</h3><p>外层 Agent Loop 管理工具执行、状态保存和完成判断。Runtime 根据当前证据工作区返回下一步调查动作。</p><span class="feature-label">Platform-owned Agent Loop</span></article>
+      <article><span class="feature-mark" aria-hidden="true">◇</span><h3>因果链，逐环复核</h3><p>把原因与结果拆成独立事件。每条环节记录机制和证据，读取原始时间字段，检查反证与上游依赖。</p><span class="feature-label">Structured causal workspace</span></article>
+      <article><span class="feature-mark" aria-hidden="true">◎</span><h3>证据变化，结论随之复核</h3><p>撤回证据后，直接关联与下游环节进入待复核状态。旧结论被撤下，历史观测和验证记录继续保留。</p><span class="feature-label">Traceable dependency updates</span></article>
+    </div>
+  </section>
+  <section id="demo" class="demo-section section">
+    <div class="wrap"><div class="section-heading"><div class="eyebrow">EXPLORE AN INVESTIGATION</div><h2>沿着证据，走一遍根因调查。</h2><p>这是从平台内置场景生成的交互示意。点击因果环节查看证据，或撤回时序证据，观察依赖状态的变化。</p></div>
+      <div class="demo-toolbar"><span class="scenario-label">订单服务 P99：120ms → 2400ms</span><div><span class="demo-notice">内置模拟数据</span><button id="retract" class="button small secondary" type="button" disabled>撤回时序证据</button></div></div>
+      <div class="demo-layout"><div class="demo-canvas"><div class="canvas-header"><span>CAUSAL CHAIN</span><span id="chainStatus" class="pill supported">加载演示中</span></div><div id="demoChain" class="demo-chain"><p>正在加载模拟场景…</p></div><div class="canvas-note"><b>事件时间来自原始观测</b><span>点击两个事件之间的环节，查看机制与支持证据。</span></div></div><aside id="stepInspector" class="step-inspector" aria-live="polite"><h3>环节详情</h3><p>演示数据加载后，选择一个环节查看。</p></aside></div>
+      <div id="conclusion" class="demo-conclusion" aria-live="polite"><span class="conclusion-label">当前结论</span><p>正在加载模拟调查结果。</p></div>
+      <div class="evidence-heading"><h3>回到原始证据</h3><p>选择一个来源，检查该场景保留的原始观测。</p></div><div class="evidence-panel"><div id="evidenceTabs" class="evidence-tabs" role="tablist" aria-label="证据来源"></div><div id="evidenceContent" class="evidence-content" role="tabpanel" tabindex="0"></div></div>
+      <p class="disclaimer">本页只演示已生成的模拟调查状态。实际 Agent Loop、任务编辑与模型调用请在本地工作台体验。规则检查通过表示证据要求满足，因果机制仍需人工或独立语义审查。</p>
+    </div>
+  </section>
+  <section id="architecture" class="section wrap architecture-section">
+    <div class="section-heading"><div class="eyebrow">SMALL STACK. EXPLICIT BOUNDARIES.</div><h2>一套轻量栈，清楚的职责边界。</h2><p>前后端同一服务，状态保存在 SQLite。先验证调查与验证能力，再扩展 Runtime 和真实数据连接。</p></div>
+    <div class="architecture-diagram" aria-label="工作台进入平台 Agent Loop，Loop 连接 Runtime、调查工具与证据工作区，验证器和完成门禁依据工作区检查结论。"><div class="arch-client"><span>交互入口</span><b>Web 工作台</b><small>原生 JavaScript · SVG 图谱</small></div><div class="arch-service"><div class="arch-service-head"><span>同一 FastAPI 服务</span><b>平台 Agent Loop</b></div><div class="arch-grid"><div><span>推理边界</span><b>StepRuntime</b><small>演示策略 / 兼容模型</small></div><div><span>事实来源</span><b>Evidence Workspace</b><small>观测 · 假设 · 因果链</small></div><div><span>调查动作</span><b>Tool Registry</b><small>当前提供只读模拟观测</small></div><div><span>结论门禁</span><b>Verification + Gate</b><small>逐环检查 · 完成判断</small></div></div></div><div class="arch-storage"><span>本地持久化</span><b>SQLite</b><small>原始观测 JSON<br>证据关系与历史验证</small></div></div>
+    <div class="architecture-bottom"><p>Runtime 负责返回下一步动作；平台负责执行、保存证据与决定能否完成。</p><a href="https://github.com/eric-caiyao/evidence-agent-platform/blob/main/docs/architecture.md">阅读架构说明</a></div>
+  </section>
+  <section class="scope-section wrap"><div><div class="eyebrow">CURRENT SCOPE</div><h2>能力验证原型，边界同样可见。</h2><p>内置演示可在没有 API Key 时跑通。接入模型后，模型选择调查动作；当前监控、日志与 Trace 工具仍使用模拟数据。</p></div><div class="scope-list"><p><b>已实现</b><span>结构化证据、竞争假设、因果链、规则验证、依赖传播和交互图谱。</span></p><p><b>后续方向</b><span>真实运维 / MCP 工具、独立语义验证、OpenCode / LangGraph Adapter。</span></p><p><b>运行边界</b><span>本地受信任环境；暂不提供认证、权限、多租户隔离或生产变更操作。</span></p></div></section>
+  <section id="start" class="section wrap start-section"><div><div class="eyebrow">RUN IT LOCALLY</div><h2>先跑一个完整调查。</h2><p>准备 Python 3.10+，安装依赖并启动服务。<br>默认演示模式，无需配置模型 API Key。</p><a class="button primary" href="https://github.com/eric-caiyao/evidence-agent-platform#快速开始">查看完整启动说明</a><p class="start-hint">工作台：http://127.0.0.1:8765</p></div><div class="code-window"><div><span>Terminal</span><button id="copy" type="button" aria-label="复制启动命令">复制命令</button></div><pre><code id="startCommand">git clone https://github.com/eric-caiyao/evidence-agent-platform.git
+cd evidence-agent-platform
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python run.py</code></pre></div></section>
+</main>
+<footer class="wrap"><a class="brand footer-brand" href="#">Evidence Agent Platform</a><p>Evidence first. Conclusions follow.</p><div><a href="https://github.com/eric-caiyao/evidence-agent-platform">GitHub</a><a href="https://github.com/eric-caiyao/evidence-agent-platform/issues">反馈问题</a><a href="https://github.com/eric-caiyao/evidence-agent-platform/blob/main/LICENSE">MIT License</a></div><small>© 2026 eric-caiyao · Hosted on GitHub Pages</small></footer>
+</body>
+</html>

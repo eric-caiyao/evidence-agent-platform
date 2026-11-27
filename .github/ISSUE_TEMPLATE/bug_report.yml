@@ -1,0 +1,33 @@
+name: Bug report
+description: 报告可复现的问题
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: 请使用模拟数据复现。不要上传密钥、真实业务日志或本地数据库。
+  - type: textarea
+    id: behavior
+    attributes:
+      label: 问题与预期行为
+      description: 描述实际行为和预期结果。
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: 复现步骤
+      description: 提供最小复现步骤或不含敏感信息的请求。
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: 环境
+      placeholder: 操作系统、Python 版本、浏览器、提交 SHA
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: 诊断信息
+      description: 附上脱敏后的错误信息或截图。

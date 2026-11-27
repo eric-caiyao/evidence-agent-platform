@@ -1,0 +1,18 @@
+name: Feature request
+description: 讨论新能力或改进
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 要解决的问题
+      description: 描述具体调查场景和当前限制。
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 建议方案与验收方式
+      description: 说明预期行为和判断改进有效的方式。
+    validations:
+      required: true

@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Evidence Agent Platform</title>
+  <link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand"><div class="mark">E</div><div><b>Evidence Agent</b><small>Platform · Local MVP</small></div></div>
+    <div class="nav-label">工作空间</div>
+    <div class="nav active">▦　任务工作台</div>
+    <div class="nav" id="refreshBtn">↻　刷新任务</div>
+    <div class="divider"></div>
+    <div class="nav-label">核心引擎</div>
+    <div class="cap"><i class="teal"></i> Evidence Workspace</div>
+    <div class="cap"><i class="blue"></i> Verification Engine</div>
+    <div class="cap"><i class="amber"></i> Evidence Strategy</div>
+    <div class="side-bottom"><i class="green"></i> 本地运行<br><small>只读调查，不执行生产环境变更。</small></div>
+  </aside>
+
+  <main>
+    <header class="topbar">
+      <div><div class="eyebrow">EVIDENCE-DRIVEN AGENT PLATFORM</div><h1>任务工作台</h1></div>
+      <div class="top-actions"><span class="pill" id="modelBadge">检查模型配置中</span><button class="btn ghost" id="refreshTop">刷新</button></div>
+    </header>
+
+    <section class="hero">
+      <div><h2>让结论由证据支撑，而不是由模型猜测。</h2>
+        <p>观察 Agent 如何提出假设、收集证据、主动反证并调用验证引擎。</p></div>
+      <div class="hero-symbol">◎</div>
+    </section>
+
+    <section class="panel create">
+      <div class="panel-head"><div><h3>创建调查任务</h3><p>使用本地演示数据，或接入 OpenAI 兼容模型。</p></div><span class="label">NEW TASK</span></div>
+      <form id="createForm">
+        <div class="form-grid">
+          <label>任务名称<input id="taskTitle" value="订单服务延迟根因分析" maxlength="160" required></label>
+          <label>执行模式<select id="taskMode"><option value="demo">内置演示模式（无需 API Key）</option><option value="llm">真实模型模式（OpenAI 兼容接口）</option></select></label>
+        </div>
+        <label>调查目标<textarea id="taskQuestion" rows="3" required>分析订单服务最近十分钟 P99 响应延迟升高的原因。请建立竞争假设，收集指标、Trace 和日志证据，主动寻找反证，验证最可能的根因，并明确说明仍然存在的不确定性。</textarea></label>
+        <div class="form-foot"><small>演示模式使用本地模拟观测数据，不连接真实生产环境。</small><button class="btn primary" type="submit">＋ 创建并开始调查</button></div>
+      </form>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><span>任务总数</span><b id="statTotal">0</b><small>本地任务记录</small></div>
+      <div class="stat"><span>执行中</span><b id="statRunning">0</b><small>当前 Agent Loop</small></div>
+      <div class="stat"><span>已完成</span><b id="statCompleted">0</b><small>通过完成条件</small></div>
+      <div class="stat"><span>证据记录</span><b id="statEvidence">0</b><small>当前选中任务</small></div>
+    </section>
+
+    <section class="workspace">
+      <div class="panel task-panel">
+        <div class="panel-head"><div><h3>任务列表</h3><p>选择任务查看调查过程</p></div><span class="count" id="taskCount">0</span></div>
+        <div id="taskList" class="task-list"><div class="empty">还没有任务，创建一个开始体验。</div></div>
+      </div>
+
+      <div class="panel detail-panel">
+        <div id="emptyDetail" class="empty-detail"><div class="empty-symbol">◎</div><h3>选择一个调查任务</h3><p>查看假设、证据、声明、验证结果和执行时间线。</p></div>
+        <div id="taskDetail" class="hide">
+          <div class="detail-head">
+            <div><div class="eyebrow">TASK DETAIL</div><h2 id="detailTitle"></h2><p id="detailQuestion"></p></div>
+            <div class="detail-actions"><span id="detailStatus" class="status"></span><button id="stopBtn" class="btn danger hide">停止</button></div>
+          </div>
+          <div class="tabs">
+            <button class="tab active" data-tab="overview">总览</button>
+            <button class="tab" data-tab="causal">因果链</button>
+            <button class="tab" data-tab="graph">证据图谱</button>
+            <button class="tab" data-tab="evidence">证据</button>
+            <button class="tab" data-tab="verification">验证</button>
+            <button class="tab" data-tab="timeline">执行记录</button>
+          </div>
+          <div id="tab-overview" class="tab-body">
+            <div id="miniStats" class="mini-stats"></div>
+            <div class="block"><div class="block-title">调查假设 <span id="hypCount" class="count">0</span></div><div id="hypotheses" class="hyp-grid"></div></div>
+            <div class="block"><div class="block-title">关键声明</div><div id="claims"></div></div>
+            <div class="block"><div class="block-title">最终结论</div><div id="conclusion" class="conclusion">任务尚未完成。</div></div>
+          </div>
+          <div id="tab-evidence" class="tab-body hide"><div class="block-title">Evidence Workspace</div><div id="evidenceList"></div></div>
+          <div id="tab-causal" class="tab-body hide">
+            <div class="panel-head"><div><h3>因果链</h3><p>逐环查看原因、结果、原始时间和支持证据。</p></div><button id="newChainBtn" class="btn primary">新建因果链</button></div>
+            <div class="review-note">“证据满足”表示规则检查通过；因果机制仍需人工或独立语义审查。</div>
+            <div id="causalList"></div>
+          </div>
+          <div id="tab-graph" class="tab-body hide">
+            <div id="graphPanel" class="graph-panel">
+              <div class="panel-head"><div><h3>证据图谱</h3><p id="graphSummary">观测 → 证据 → 因果链与竞争假设 → 声明 → 验证</p></div><button id="graphExpand" class="btn ghost">展开图谱</button></div>
+              <div class="graph-controls">
+                <label>视图<select id="graphMode"><option value="all">完整图谱</option><option value="causal">因果关系</option><option value="evidence">证据与声明</option></select></label>
+                <label>搜索<input id="graphSearch" type="search" placeholder="节点名称或 ID"></label>
+                <label class="inline-check"><input id="graphNeighbors" type="checkbox">仅看选中节点的关系</label>
+                <div class="graph-zoom"><button class="btn ghost" id="graphZoomOut" aria-label="缩小图谱">−</button><button class="btn ghost" id="graphFit">适应画布</button><button class="btn ghost" id="graphZoomIn" aria-label="放大图谱">＋</button><button class="btn ghost" id="graphClear">清除选择</button></div>
+              </div>
+              <div id="graphLegend" class="graph-legend"></div>
+              <div class="graph-body"><div class="graph-viewport"><svg id="graphSvg" aria-label="交互式证据关系图，点击或使用 Tab 选择节点查看详情"><title>证据与因果关系</title></svg><div id="graphEmpty" class="graph-empty hide">没有匹配的节点，请调整筛选条件。</div></div><aside id="graphInspector" class="graph-inspector"><p>选择节点或连线查看来源和验证结果。</p></aside></div>
+              <div class="graph-hint">拖动画布平移 · 滚轮或按钮缩放 · 点击节点或连线追溯证据；节点也可通过 Tab 和 Enter 选择。</div>
+            </div>
+          </div>
+          <div id="tab-verification" class="tab-body hide"><div class="block-title">Verification Engine</div><div id="verificationList"></div></div>
+          <div id="tab-timeline" class="tab-body hide"><div class="block-title">Agent Loop Timeline</div><div id="timeline" class="timeline"></div></div>
+        </div>
+      </div>
+    </section>
+    <footer>Evidence Agent Platform · Capability Validation MVP · No production write actions</footer>
+  </main>
+</div>
+<div id="toast" class="toast hide"></div>
+<dialog id="chainDialog" class="editor-dialog">
+  <form id="chainForm">
+    <div class="panel-head"><div><h3>建立因果链</h3><p>按原因到结果添加事件，并为相邻事件记录机制与证据。</p></div><button type="button" class="btn ghost" id="closeChainDialog">关闭</button></div>
+    <label>因果链名称<input id="chainTitle" maxlength="200" required placeholder="例如：上游超时到请求延迟"></label>
+    <label>解释的声明<select id="chainClaim" required></select></label>
+    <div id="chainEditorNodes"></div>
+    <button type="button" id="addChainNode" class="btn ghost">＋ 添加结果事件</button>
+    <div id="chainEditorEdges"></div>
+    <p id="chainFormError" class="form-error" role="alert"></p>
+    <div class="form-foot"><small>时间可暂不填写；缺少原始时间或支持证据的环节无法通过验证。</small><button type="submit" class="btn primary">保存因果链</button></div>
+  </form>
+</dialog>
+<dialog id="evidenceDialog" class="editor-dialog compact-dialog">
+  <form id="evidenceStateForm"><div class="panel-head"><h3 id="evidenceStateTitle">更新证据状态</h3><button type="button" class="btn ghost" id="closeEvidenceDialog">关闭</button></div>
+    <p>变更会使依赖此证据的因果环节、下游环节和声明进入待复核状态，历史记录会保留。</p>
+    <label>变更原因<textarea id="evidenceStateReason" maxlength="1000" required rows="3"></textarea></label>
+    <p id="evidenceStateError" class="form-error" role="alert"></p><button class="btn primary" type="submit">保存状态变更</button>
+  </form>
+</dialog>
+<script src="/static/app.js"></script>
+<script src="/static/graph.js"></script>
+</body>
+</html>

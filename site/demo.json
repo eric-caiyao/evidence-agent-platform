@@ -1,0 +1,299 @@
+{
+  "conclusion": "在本地模拟场景中，证据更支持上游超时引发重试风暴。重试放大先于数据库 CPU 和等待时间升高；数据库饱和更像是下游结果，而非最初触发因素。此结论仅用于验证平台闭环，不代表真实生产环境诊断。",
+  "edges": [
+    {
+      "checks": [
+        {
+          "detail": "有效支持证据 2 条",
+          "id": "support",
+          "label": "至少一条有效支持证据",
+          "passed": true
+        },
+        {
+          "detail": "上游调用超时触发重试，日志记录连续重试请求。",
+          "id": "mechanism",
+          "label": "记录因果机制",
+          "passed": true
+        },
+        {
+          "detail": "原因 2026-11-27T09:01:55+08:00 → 结果 2026-11-27T09:02:11+08:00；间隔 16 秒",
+          "id": "temporal",
+          "label": "原始观测时间支持原因先于结果",
+          "passed": true
+        },
+        {
+          "detail": "有效反证 0 条",
+          "id": "conflict",
+          "label": "不存在有效反证或未解决冲突",
+          "passed": true
+        },
+        {
+          "detail": "依赖上游环节 0 个",
+          "id": "upstream",
+          "label": "上游因果环节满足证据要求",
+          "passed": true
+        }
+      ],
+      "evidence_ids": [
+        "query_logs",
+        "query_metrics"
+      ],
+      "id": "step-1",
+      "mechanism": "上游调用超时触发重试，日志记录连续重试请求。",
+      "source": "event-1",
+      "status": "SUPPORTED",
+      "target": "event-2"
+    },
+    {
+      "checks": [
+        {
+          "detail": "有效支持证据 3 条",
+          "id": "support",
+          "label": "至少一条有效支持证据",
+          "passed": true
+        },
+        {
+          "detail": "重试放大增加数据库请求压力，Trace 显示数据库等待随后上升。",
+          "id": "mechanism",
+          "label": "记录因果机制",
+          "passed": true
+        },
+        {
+          "detail": "原因 2026-11-27T09:02:11+08:00 → 结果 2026-11-27T09:04:03+08:00；间隔 112 秒",
+          "id": "temporal",
+          "label": "原始观测时间支持原因先于结果",
+          "passed": true
+        },
+        {
+          "detail": "有效反证 0 条",
+          "id": "conflict",
+          "label": "不存在有效反证或未解决冲突",
+          "passed": true
+        },
+        {
+          "detail": "依赖上游环节 1 个",
+          "id": "upstream",
+          "label": "上游因果环节满足证据要求",
+          "passed": true
+        }
+      ],
+      "evidence_ids": [
+        "query_traces",
+        "query_metrics",
+        "check_counter_evidence"
+      ],
+      "id": "step-2",
+      "mechanism": "重试放大增加数据库请求压力，Trace 显示数据库等待随后上升。",
+      "source": "event-2",
+      "status": "SUPPORTED",
+      "target": "event-3"
+    },
+    {
+      "checks": [
+        {
+          "detail": "有效支持证据 2 条",
+          "id": "support",
+          "label": "至少一条有效支持证据",
+          "passed": true
+        },
+        {
+          "detail": "数据库资源饱和及等待增加，抬高订单请求的端到端延迟。",
+          "id": "mechanism",
+          "label": "记录因果机制",
+          "passed": true
+        },
+        {
+          "detail": "原因 2026-11-27T09:04:03+08:00 → 结果 2026-11-27T09:04:20+08:00；间隔 17 秒",
+          "id": "temporal",
+          "label": "原始观测时间支持原因先于结果",
+          "passed": true
+        },
+        {
+          "detail": "有效反证 0 条",
+          "id": "conflict",
+          "label": "不存在有效反证或未解决冲突",
+          "passed": true
+        },
+        {
+          "detail": "依赖上游环节 1 个",
+          "id": "upstream",
+          "label": "上游因果环节满足证据要求",
+          "passed": true
+        }
+      ],
+      "evidence_ids": [
+        "query_traces",
+        "query_metrics"
+      ],
+      "id": "step-3",
+      "mechanism": "数据库资源饱和及等待增加，抬高订单请求的端到端延迟。",
+      "source": "event-3",
+      "status": "SUPPORTED",
+      "target": "event-4"
+    }
+  ],
+  "evidence": [
+    {
+      "id": "query_metrics",
+      "quality": {
+        "directness": "OBSERVATION",
+        "freshness": "CURRENT",
+        "reliability": "SIMULATED",
+        "source": "query_metrics",
+        "tags": [
+          "symptom",
+          "traffic_spike",
+          "retry_spike",
+          "db_cpu",
+          "temporal"
+        ]
+      },
+      "raw": {
+        "db_cpu_percent": 95,
+        "db_cpu_spike_at": "09:04",
+        "event_times": {
+          "db_saturation": "2026-11-27T09:04:03+08:00",
+          "latency_spike": "2026-11-27T09:04:20+08:00",
+          "retry_spike": "2026-11-27T09:02:11+08:00",
+          "upstream_timeout": "2026-11-27T09:01:55+08:00"
+        },
+        "p99_latency_ms": {
+          "baseline": 120,
+          "current": 2400
+        },
+        "request_rate_multiplier": 5,
+        "retry_rate_multiplier": 8,
+        "retry_spike_at": "09:02",
+        "time_window": "09:00-09:10"
+      },
+      "title": "订单服务 P99 从 120ms 升高到 2400ms；请求量和重试率先上升，数据库 CPU 随后升高。"
+    },
+    {
+      "id": "query_traces",
+      "quality": {
+        "directness": "OBSERVATION",
+        "freshness": "CURRENT",
+        "reliability": "SIMULATED",
+        "source": "query_traces",
+        "tags": [
+          "trace",
+          "temporal",
+          "retry_to_db_wait",
+          "causal_path"
+        ]
+      },
+      "raw": {
+        "app_queue_wait_ms_p95": 180,
+        "db_wait_ms_p95": 1650,
+        "db_wait_spike_at": "09:04",
+        "retry_attempts_p95": 8,
+        "retry_spike_at": "09:02",
+        "trace_sample_count": 120
+      },
+      "title": "Trace 显示重试请求放大，数据库等待时间上升发生在重试率上升之后。"
+    },
+    {
+      "id": "query_logs",
+      "quality": {
+        "directness": "OBSERVATION",
+        "freshness": "CURRENT",
+        "reliability": "SIMULATED",
+        "source": "query_logs",
+        "tags": [
+          "logs",
+          "retry_logs",
+          "temporal",
+          "source_diversity"
+        ]
+      },
+      "raw": {
+        "first_db_slow_query_alert_at": "09:04:03",
+        "first_retry_log_at": "09:02:11",
+        "retry_log_count": 1842,
+        "sample": [
+          "upstream timeout; retry attempt=1",
+          "upstream timeout; retry attempt=2",
+          "database query latency elevated"
+        ],
+        "upstream_timeout_count": 231
+      },
+      "title": "应用日志出现上游超时后的连续重试记录，数据库慢查询告警晚于重试日志。"
+    },
+    {
+      "id": "check_counter_evidence",
+      "quality": {
+        "directness": "OBSERVATION",
+        "freshness": "CURRENT",
+        "reliability": "SIMULATED",
+        "source": "check_counter_evidence",
+        "tags": [
+          "counter_evidence",
+          "temporal",
+          "alternative_checked"
+        ]
+      },
+      "raw": {
+        "db_cpu_at_09_00": 32,
+        "db_cpu_at_09_04": 95,
+        "interpretation": "retry amplification is upstream of database saturation",
+        "non_retry_control_path_latency_ms": 140,
+        "retry_rate_at_09_00": 1,
+        "retry_rate_at_09_02": 8
+      },
+      "title": "反证检查：故障前数据库指标正常；重试率先升高，数据库 CPU 后升高，削弱“数据库是最初根因”的假设。"
+    }
+  ],
+  "format_version": 1,
+  "hypotheses": [
+    {
+      "code": "H001",
+      "description": "数据库 CPU 和等待升高直接导致接口延迟。",
+      "status": "WEAKENED",
+      "title": "数据库资源饱和是最初根因"
+    },
+    {
+      "code": "H002",
+      "description": "上游超时导致请求重试放大，继而增加数据库负载。",
+      "status": "SUPPORTED",
+      "title": "上游超时引发重试风暴"
+    },
+    {
+      "code": "H003",
+      "description": "应用线程池排队是接口延迟的主要原因。",
+      "status": "INVESTIGATING",
+      "title": "应用线程池耗尽"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "event-1",
+      "occurred_at": "2026-11-27T09:01:55+08:00",
+      "time_evidence_id": "query_metrics",
+      "time_field": "event_times.upstream_timeout",
+      "title": "上游超时"
+    },
+    {
+      "id": "event-2",
+      "occurred_at": "2026-11-27T09:02:11+08:00",
+      "time_evidence_id": "query_metrics",
+      "time_field": "event_times.retry_spike",
+      "title": "请求重试放大"
+    },
+    {
+      "id": "event-3",
+      "occurred_at": "2026-11-27T09:04:03+08:00",
+      "time_evidence_id": "query_metrics",
+      "time_field": "event_times.db_saturation",
+      "title": "数据库资源饱和"
+    },
+    {
+      "id": "event-4",
+      "occurred_at": "2026-11-27T09:04:20+08:00",
+      "time_evidence_id": "query_metrics",
+      "time_field": "event_times.latency_spike",
+      "title": "订单服务 P99 延迟升高"
+    }
+  ],
+  "simulated": true,
+  "title": "订单服务延迟根因分析"
+}
