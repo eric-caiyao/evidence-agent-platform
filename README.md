@@ -25,7 +25,7 @@ Evidence Agent Platform 是一个用于验证**证据驱动调查能力**的轻�
 | 能力 | 实现方式 |
 | --- | --- |
 | 平台控制 Agent Loop | 管理推理轮次、工具执行、工作区状态、停止请求和完成门禁 |
-| Runtime Adapter | 提供 `StepRuntime.next_action()`；内置演示 Runtime 与 OpenAI 兼容 Runtime |
+| Runtime Adapter | 提供 `StepRuntime.next_action()`；支持演示、OpenAI 兼容和 OpenCode V2 单轮决策 Runtime |
 | Evidence Workspace | 管理 Task、Hypothesis、Claim、Observation、Evidence 和显式关系 |
 | 竞争假设与反证 | 比较不同解释；证据可支持、反驳或冲突于假设、声明或因果环节 |
 | 结构化因果链 | 独立存储事件、环节、机制、时间来源及各环证据；支持连通无环的分支结构 |
@@ -49,7 +49,7 @@ Evidence Agent Platform 是一个用于验证**证据驱动调查能力**的轻�
 
 新建演示任务会生成 **3 个竞争假设、4 条观测及证据、4 个因果事件、3 个因果环节和1个根因声明**。
 
-**所有监控、日志、Trace 工具目前都返回内置模拟数据。** 演示 Runtime 的调查策略和场景是预设的。选择真实模型模式后，调查动作由模型选择，工具数据仍然是模拟数据。
+**所有监控、日志、Trace 工具目前都返回内置模拟数据。** 演示 Runtime 的调查策略和场景是预设的。选择真实模型或 OpenCode 模式后，调查动作由模型选择，工具数据仍然是模拟数据。
 
 [在线展示页](https://eric-caiyao.github.io/evidence-agent-platform/) 提供项目介绍与交互示意。完整调查工作台需要在本地启动 Python 服务。
 
@@ -116,6 +116,46 @@ OPENAI_MODEL=your-model-id
 
 不要提交 `.env`、凭据或真实调查数据。仓库已配置对应的忽略规则。
 
+## 接入 OpenCode V2
+
+已实现并实机验证 **OpenCode v2.2.6**。平台通过经过鉴权的 HTTP API 创建专用会话，调用 `POST /api/session/{sessionID}/generate` 获取一个 JSON 动作。平台校验动作后执行工具、更新证据和检查完成条件。
+
+需要先安装 OpenCode V2，并在 OpenCode 中配置可用模型。平台无需重复配置该模型的 API Key。
+
+```bash
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python scripts/start_opencode.py
+python run.py
+```
+
+启动脚本在回环地址 `127.0.0.1:4097` 运行独立 OpenCode 服务，准备隔离目录和专用 Agent，并将连接口令保存到被 Git 忽略的本地 `.env`。它复用你已有的 OpenCode 模型配置，不修改全局模型设置。平台已运行时，需要重启以加载新配置。
+
+在工作台选择 **OpenCode V2**，点击“检查 OpenCode 连接”，连接成功后创建调查任务。任务详情保留 OpenCode 版本、会话 ID 和归档状态。
+
+```bash
+# 连接检查，不触发模型推理
+curl http://127.0.0.1:8765/api/runtimes/opencode/health
+
+# 可选的真实模型闭环检查，会产生模型调用
+python scripts/smoke_opencode.py --live
+```
+
+| 配置 | 用途 |
+| --- | --- |
+| `OPENCODE_BASE_URL` | OpenCode 服务地址；空值表示不启用该 Runtime |
+| `OPENCODE_USERNAME` / `OPENCODE_PASSWORD` | OpenCode HTTP Basic 鉴权，默认用户名 `opencode` |
+| `OPENCODE_MODEL` | 可选 `provider/model#variant`；空值使用 OpenCode 默认模型 |
+| `OPENCODE_AGENT` | 专用 `evidence-decision` Agent |
+| `OPENCODE_DIRECTORY` | OpenCode 服务端隔离目录的绝对路径 |
+| `OPENCODE_TIMEOUT` | 单次 HTTP 请求超时秒数，默认 120 |
+
+这是 **下一步决策模式**：OpenCode 不执行平台工具，也不替代平台外层 Loop。Agent 配置和会话权限均拒绝全部工具，启动时实际检查 Shell 权限。Adapter 使用不写入消息历史的单轮 `/generate`，不调用会自动执行多步调查的 `/prompt`。工作区每轮重新提供，SQLite 仍是调查状态的事实来源。
+
+动作或时间字段错误会记录为 `ACTION_REJECTED` 并返回模型修正，消耗同一轮数预算；鉴权、连接或版本不匹配会明确失败，不会静默回退到演示 Runtime。停止操作会取消当前决策请求；结束时归档会话，保留本地审计映射。
+
+完整协议、部署方式和实测边界见 [OpenCode 接入说明](docs/opencode.md)。
+
 ## 验证与状态语义
 
 `SUPPORTED` 表示当前规则所要求的证据条件已满足。它不等同于因果关系已经获得实验性证明。
@@ -139,6 +179,7 @@ flowchart LR
     LOOP --> RT[StepRuntime Adapter]
     RT --> DEMO[预设演示策略]
     RT --> LLM[OpenAI 兼容模型]
+    RT --> OC[OpenCode V2 单轮生成]
     LOOP --> TOOLS[只读调查工具 / 模拟数据]
     TOOLS --> WS[Evidence Workspace]
     LOOP --> WS
@@ -160,14 +201,16 @@ flowchart LR
 
 ```text
 app/
-  main.py                 # API、Store、Runtime、工具、验证器和 Agent Loop
+  main.py                 # API、Store、工具、验证器和 Agent Loop
+  runtime.py              # Runtime 单轮决策接口
+  opencode_runtime.py     # OpenCode V2 鉴权、探测、会话和动作校验
   causal.py               # 因果链、逐环验证、依赖传播和图谱投影
   config.py               # 环境变量配置
   templates/index.html    # 本地工作台
   static/                 # 工作台样式、交互与 SVG 图谱
 site/                     # GitHub Pages 项目展示页
 scripts/                  # 展示页模拟数据导出
-tests/test_causal.py     # 临时数据库上的回归检查
+tests/                    # 因果链与 OpenCode 协议 / 异常 / 停止回归检查
 .github/                  # CI、Pages 部署、Issue 与 PR 模板
 docs/architecture.md      # 架构和数据模型说明
 run.py                    # 本地服务启动入口
@@ -204,7 +247,7 @@ node --check site/site.js
 
 Node.js 仅用于 JavaScript 语法检查，本地平台运行不依赖 Node.js。
 
-回归检查使用临时 SQLite 数据库，不会修改本地调查数据。覆盖演示闭环、时间倒序、反证冲突、撤回与恢复、重复关联、非法图、跨任务引用、旧任务升级和稳定复核。GitHub Actions 在 Python 3.10、3.12、3.13 上执行检查。
+回归检查使用临时 SQLite 数据库，不会修改本地调查数据。覆盖演示闭环、时间倒序、反证冲突、撤回与恢复、重复关联、非法图、跨任务引用、旧任务升级、稳定复核，以及 OpenCode 鉴权、协议、参数修正、完成门禁和停止操作。GitHub Actions 在 Python 3.10、3.12、3.13 上执行检查。
 
 ## 展示页部署
 
@@ -226,7 +269,7 @@ python scripts/export_site_demo.py
 
 ## 当前边界与后续方向
 
-**当前未实现：** 认证、权限、多租户隔离、真实 Prometheus / Loki / Trace / MCP 工具、OpenCode / LangGraph Adapter、独立 LLM Verifier、自动语义冲突检测、完整 TMS、干预实验、统计因果发现及暂停恢复。
+**当前未实现：** 认证、权限、多租户隔离、真实 Prometheus / Loki / Trace / MCP 工具、LangGraph Adapter、独立 LLM Verifier、自动语义冲突检测、完整 TMS、干预实验、统计因果发现及暂停恢复。
 
 现有停止操作会将任务标记为取消，不提供执行检查点恢复。重启服务不会自动续跑调查。内置工具不提供 Shell、SSH 或生产变更操作。
 

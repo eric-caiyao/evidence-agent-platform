@@ -9,7 +9,8 @@
 | FastAPI API | 提供工作台、任务操作、因果链、验证和图谱接口 | [main.py](../app/main.py) |
 | Store | 保存任务、观测、证据、假设、声明、关联和历史事件 | [main.py](../app/main.py) |
 | AgentLoop | 选择 Runtime、控制推理轮次、执行工具、保存事件、检查完成条件 | [main.py](../app/main.py) |
-| StepRuntime | 根据任务与工作区返回下一步工具名称、参数和理由 | [main.py](../app/main.py) |
+| StepRuntime | 根据任务与工作区返回下一步工具名称、参数和理由 | [runtime.py](../app/runtime.py) |
+| OpenCodeRuntime | 使用经过鉴权的 V2 `/generate` 返回经 Schema 校验的单动作；不调用 OpenCode Agent Loop | [opencode_runtime.py](../app/opencode_runtime.py) |
 | ToolRegistry | 描述工具接口并分派执行；外部观测目前均为内置模拟数据 | [main.py](../app/main.py) |
 | VerificationEngine | 验证声明，调用因果链逐环检查并记录证据缺口 | [main.py](../app/main.py) |
 | CompletionPolicy | 根据声明和因果链当前状态判断能否完成 | [main.py](../app/main.py) |
@@ -27,7 +28,7 @@
 5. Runtime 请求结束时，`CompletionPolicy` 检查关键声明和因果链。
 6. 检查满足要求时输出结论，否则继续调查。
 
-演示 Runtime 的策略是预设的。OpenAI 兼容 Runtime 每轮把结构化工作区提供给模型，只执行返回的第一个工具调用。
+演示 Runtime 的策略是预设的。OpenAI 兼容 Runtime 每轮把结构化工作区提供给模型，只执行返回的第一个工具调用。OpenCode Runtime 通过专用只决策 Agent 的 `/generate` 获取单个 JSON 动作；平台验证参数后执行。详见 [OpenCode 接入说明](opencode.md)。
 
 ## 概念关系
 
@@ -77,3 +78,9 @@ API 校验引用是否属于当前任务。此校验维护对象关系，不能�
 - 模型推理属于 HTTP 调用；本地展示页不直接请求模型接口。
 - 当前没有认证、权限、生产连接器、自动语义冲突检测或独立 LLM Verifier。
 - 机制检查确认文本已填写，来源多样性按工具来源名称计数。这些规则不能证明统计独立性或因果机制本身。
+
+## Runtime 会话与取消
+
+`runtime_sessions` 保存任务与 OpenCode 会话的映射、版本、Agent、模型和归档状态，不保存服务口令。每次调查执行使用一个独立会话；工作区按轮重新提供，不依赖 OpenCode 对话历史。
+
+`AgentLoop` 跟踪当前决策协程，停止请求会取消等待中的模型调用。返回动作在执行前再次检查停止标记。参数错误作为 `ACTION_REJECTED` 返回下一轮；连接或鉴权失败终止调查。
