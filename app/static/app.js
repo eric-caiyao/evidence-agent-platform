@@ -28,6 +28,8 @@ async function detail(id){
   $("detailTitle").textContent=t.title;$("detailQuestion").textContent=t.question;
   $("detailStatus").textContent=statusName(t.status);$("detailStatus").className=`status ${t.status}`;
   $("stopBtn").classList.toggle("hide",t.status!=="RUNNING");
+  const session=(w.runtime_sessions||[]).at(-1);
+  $("runtimeInfo").textContent=session?`OpenCode ${session.version} · ${session.session_id} · ${session.status} · 仅生成下一步动作，平台执行工具`:'';
   $("miniStats").innerHTML=[["假设",w.hypotheses.length],["声明",w.claims.length],["证据",w.evidence.length],["验证",w.verifications.length]].map(x=>`<div class="mini"><span>${x[0]}</span><b>${x[1]}</b></div>`).join("");
   $("hypCount").textContent=w.hypotheses.length;
   $("hypotheses").innerHTML=w.hypotheses.length?w.hypotheses.map(h=>`<div class="hyp-card"><b>${esc(h.code)} · ${esc(h.title)}</b><p>${esc(h.description)}</p><span class="tag">${esc(h.status)}</span></div>`).join(""):`<div class="empty">Agent 尚未提出假设</div>`;
@@ -42,7 +44,7 @@ async function detail(id){
 async function refresh(){await loadTasks();if(selected&&tasks.some(t=>t.id===selected))await detail(selected);}
 function poll(){
   if(timer)clearInterval(timer);
-  timer=setInterval(async()=>{await refresh();const t=tasks.find(x=>x.id===selected);if(!t||t.status!=="RUNNING"){clearInterval(timer);timer=null;}},1500);
+  timer=setInterval(async()=>{try{await refresh();const t=tasks.find(x=>x.id===selected);if(!t||!['CREATED','RUNNING'].includes(t.status)){clearInterval(timer);timer=null;}}catch(e){toast(e.message);}},1500);
 }
 $("createForm").onsubmit=async e=>{
   e.preventDefault();
@@ -66,5 +68,8 @@ async function init(){
   $("modelBadge").textContent=c.llm_configured?`模型：${c.model}`:"Demo 模式可直接运行";
   if(c.llm_configured)$("taskMode").value="llm";
   await refresh();if(tasks.length)await selectTask(tasks[0].id);
+  const current=tasks.find(t=>t.id===selected);if(current&&['CREATED','RUNNING'].includes(current.status))poll();
 }
+$('taskMode').onchange=()=>{$('opencodeConnection').classList.toggle('hide',$('taskMode').value!=='opencode');};
+$('checkOpenCode').onclick=async()=>{const b=$('checkOpenCode');b.disabled=true;$('opencodeState').textContent='检查中…';try{const r=await api('/api/runtimes/opencode/health');$('opencodeState').textContent=r.reachable?`已连接 OpenCode ${r.version} · ${r.agent}`:r.error;}catch(e){$('opencodeState').textContent=e.message;}finally{b.disabled=false;}};
 init().catch(e=>toast(e.message));

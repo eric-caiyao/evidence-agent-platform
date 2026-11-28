@@ -1,3 +1,4 @@
+import asyncio
 import json
 import sqlite3
 import uuid
@@ -13,14 +14,18 @@ from pydantic import BaseModel, Field
 from typing import Literal
 
 from app.causal import CausalWorkspace, SCHEMA as CAUSAL_SCHEMA, evidence_graph
+from app.runtime import StepRuntime
+from app.opencode_runtime import OpenCodeRuntime, OpenCodeSettings, OpenCodeError, OpenCodeActionError
 
 from app.config import (
     ROOT, DATABASE_PATH, OPENAI_BASE_URL, OPENAI_API_KEY,
-    OPENAI_MODEL, LLM_CONFIGURED, MAX_AGENT_TURNS
+    OPENAI_MODEL, LLM_CONFIGURED, MAX_AGENT_TURNS,
+    OPENCODE_BASE_URL, OPENCODE_USERNAME, OPENCODE_PASSWORD, OPENCODE_MODEL,
+    OPENCODE_AGENT, OPENCODE_DIRECTORY, OPENCODE_TIMEOUT, OPENCODE_CONFIGURED,
 )
 
 APP_DIR = Path(__file__).resolve().parent
-app = FastAPI(title="Evidence Agent Platform", version="0.2.0")
+app = FastAPI(title="Evidence Agent Platform", version="0.3.0")
 app.mount("/static", StaticFiles(directory=APP_DIR / "static"), name="static")
 
 
@@ -94,6 +99,12 @@ def init_db():
     );
     CREATE INDEX IF NOT EXISTS idx_events_task ON events(task_id, created_at);
     CREATE INDEX IF NOT EXISTS idx_evidence_task ON evidence(task_id, created_at);
+    CREATE TABLE IF NOT EXISTS runtime_sessions(
+      id TEXT PRIMARY KEY, task_id TEXT NOT NULL, runtime TEXT NOT NULL,
+      session_id TEXT NOT NULL, base_url TEXT NOT NULL, version TEXT NOT NULL,
+      agent TEXT NOT NULL, model TEXT NOT NULL, status TEXT NOT NULL,
+      created_at TEXT NOT NULL, closed_at TEXT
+    );
     """
     with connect() as c:
         c.executescript(schema)
@@ -109,6 +120,22 @@ def init_db():
 
 
 class Store:
+    def open_runtime_session(self, task_id, session_id, version, settings):
+        record_id = uid("runtime")
+        with connect() as c:
+            c.execute("INSERT INTO runtime_sessions VALUES(?,?,?,?,?,?,?,?,?,?,?)", (
+                record_id, task_id, "opencode", session_id, settings.base_url, version,
+                settings.agent, settings.model, "ACTIVE", now(), None))
+        return record_id
+
+    def close_runtime_session(self, record_id, status):
+        with connect() as c:
+            c.execute("UPDATE runtime_sessions SET status=?,closed_at=? WHERE id=?", (status, now(), record_id))
+
+    def runtime_sessions(self, task_id):
+        with connect() as c:
+            return [dict(r) for r in c.execute("SELECT * FROM runtime_sessions WHERE task_id=? ORDER BY rowid", (task_id,))]
+
     def event(self, task_id, event_type, message, payload=None):
         with connect() as c:
             c.execute(
@@ -300,7 +327,7 @@ class Store:
             "observations": self.observations(task_id), "evidence": self.evidence(task_id),
             "links": self.links(task_id), "conflicts": self.conflicts(task_id),
             "verifications": self.verifications(task_id), "events": events,
-            "causal": causal.snapshot(task_id)
+            "causal": causal.snapshot(task_id), "runtime_sessions": self.runtime_sessions(task_id)
         }
 
 
@@ -477,12 +504,6 @@ class ToolRegistry:
         raise ValueError(f"Unsupported tool: {name}")
 
 
-class StepRuntime:
-    """One-turn adapter contract. The platform owns the outer Agent Loop."""
-    async def next_action(self, task, workspace, tools):
-        raise NotImplementedError
-
-
 class DemoStepRuntime(StepRuntime):
     async def next_action(self, task, ws, tools):
         done = {x["tool_name"] for x in ws["observations"]}
@@ -601,16 +622,46 @@ class CompletionPolicy:
         return {"allowed":True,"reason":"完成条件满足","gaps":[]}
 
 
+def opencode_settings():
+    return OpenCodeSettings(base_url=OPENCODE_BASE_URL, directory=OPENCODE_DIRECTORY,
+                            username=OPENCODE_USERNAME, password=OPENCODE_PASSWORD,
+                            model=OPENCODE_MODEL, agent=OPENCODE_AGENT, timeout=OPENCODE_TIMEOUT)
+
+
+def create_runtime(mode):
+    if mode == "demo":
+        return DemoStepRuntime()
+    if mode == "llm":
+        return OpenAICompatibleStepRuntime()
+    if mode == "opencode":
+        return OpenCodeRuntime(opencode_settings(), on_session=store.open_runtime_session,
+                               on_event=store.event, on_close=store.close_runtime_session)
+    raise ValueError("不支持的 Runtime")
+
+
 class AgentLoop:
+    def __init__(self):
+        self._active = set()
+        self._decisions = {}
+
+    def request_stop(self, task_id):
+        decision = self._decisions.get(task_id)
+        if decision:
+            decision.cancel()
+
     async def run(self, task_id):
+        if task_id in self._active:
+            return
         task = store.task(task_id)
         if not task: return
+        self._active.add(task_id)
         store.update_task(task_id,status="RUNNING",error=None,stop_requested=0)
         store.event(task_id,"RUN_STARTED","Agent Loop 已启动",{"mode":task["mode"]})
         tools = ToolRegistry()
-        runtime = OpenAICompatibleStepRuntime() if task["mode"]=="llm" else DemoStepRuntime()
+        runtime = None
         completion = CompletionPolicy()
         try:
+            runtime = create_runtime(task["mode"])
             for turn in range(MAX_AGENT_TURNS):
                 current = store.task(task_id)
                 if current["stop_requested"]:
@@ -618,11 +669,29 @@ class AgentLoop:
                     store.event(task_id,"RUN_CANCELLED","任务已停止")
                     return
                 ws = store.workspace(task_id)
-                action = await runtime.next_action(current,ws,tools)
+                decision = asyncio.create_task(runtime.next_action(current,ws,tools))
+                self._decisions[task_id] = decision
+                try:
+                    action = await decision
+                except OpenCodeActionError as exc:
+                    store.event(task_id, "ACTION_REJECTED", "模型动作未通过校验，返回修正反馈",
+                                {"stage": "decision", "error": str(exc)})
+                    continue
+                finally:
+                    self._decisions.pop(task_id, None)
+                if store.task(task_id)["stop_requested"]:
+                    store.update_task(task_id, status="CANCELLED")
+                    store.event(task_id, "RUN_CANCELLED", "任务已停止，未执行返回的动作")
+                    return
                 name,args = action["name"],action.get("arguments",{})
                 store.event(task_id,"AGENT_DECISION",f"第 {turn+1} 轮：{action.get('reason',name)}",
                             {"tool":name,"arguments":args})
-                result = await tools.execute(task_id,name,args)
+                try:
+                    result = await tools.execute(task_id,name,args)
+                except ValueError as exc:
+                    store.event(task_id, "ACTION_REJECTED", "工具参数被拒绝，返回修正反馈",
+                                {"stage": "tool", "tool": name, "arguments": args, "error": str(exc)})
+                    continue
                 if name=="finish_task" or result.get("finish_requested"):
                     gate = completion.check(store.workspace(task_id))
                     if gate["allowed"]:
@@ -636,9 +705,19 @@ class AgentLoop:
             store.update_task(task_id,status="INCONCLUSIVE",summary="达到最大推理轮数，输出阶段性结果。",
                               conclusion="未满足完整完成条件，请检查验证记录和证据缺口。")
             store.event(task_id,"TURN_BUDGET_EXHAUSTED","达到最大 Agent Loop 轮数")
+        except asyncio.CancelledError:
+            store.update_task(task_id, status="CANCELLED")
+            store.event(task_id, "RUN_CANCELLED", "调查已取消，当前模型请求已中断")
         except Exception as exc:
             store.update_task(task_id,status="FAILED",error=str(exc))
             store.event(task_id,"RUN_FAILED",f"执行失败：{exc}",{"error":str(exc)})
+        finally:
+            try:
+                if runtime:
+                    await runtime.close()
+            finally:
+                self._decisions.pop(task_id, None)
+                self._active.discard(task_id)
 
 
 agent_loop = AgentLoop()
@@ -676,13 +755,30 @@ def home():
 
 @app.get("/api/health")
 def health():
-    return {"status":"ok","llm_configured":LLM_CONFIGURED,"default_mode":"llm" if LLM_CONFIGURED else "demo"}
+    return {"status":"ok","llm_configured":LLM_CONFIGURED,"opencode_configured":OPENCODE_CONFIGURED,
+            "default_mode":"llm" if LLM_CONFIGURED else "demo"}
 
 
 @app.get("/api/config")
 def config():
     return {"llm_configured":LLM_CONFIGURED,"model":OPENAI_MODEL if LLM_CONFIGURED else None,
+            "opencode_configured":OPENCODE_CONFIGURED,"opencode_model":OPENCODE_MODEL or None,
             "write_actions_enabled":False}
+
+
+@app.get("/api/runtimes/opencode/health")
+async def opencode_health():
+    if not OPENCODE_CONFIGURED:
+        return {"configured": False, "reachable": False, "error": "请在 .env 配置 OPENCODE_BASE_URL"}
+    runtime = None
+    try:
+        runtime = OpenCodeRuntime(opencode_settings())
+        return {"configured": True, **await runtime.probe()}
+    except OpenCodeError as exc:
+        return {"configured": True, "reachable": False, "error": str(exc)}
+    finally:
+        if runtime:
+            await runtime.close()
 
 
 @app.get("/api/tasks")
@@ -691,10 +787,14 @@ def list_tasks():
 
 
 @app.post("/api/tasks")
-def create_task(req: CreateTask):
-    if req.mode not in {"demo","llm"}: raise HTTPException(400,"mode must be demo or llm")
+async def create_task(req: CreateTask):
+    if req.mode not in {"demo","llm","opencode"}: raise HTTPException(400,"mode must be demo, llm or opencode")
     if req.mode=="llm" and not LLM_CONFIGURED:
         raise HTTPException(400,"未配置模型，请填写 .env，或使用 Demo 模式。")
+    if req.mode == "opencode":
+        health = await opencode_health()
+        if not health["reachable"]:
+            raise HTTPException(400, health["error"])
     return store.create_task(req.title.strip(),req.question.strip(),req.mode)
 
 
@@ -708,10 +808,11 @@ async def run_task(task_id: str, background_tasks: BackgroundTasks):
 
 
 @app.post("/api/tasks/{task_id}/stop")
-def stop_task(task_id: str):
+async def stop_task(task_id: str):
     if not store.task(task_id): raise HTTPException(404,"task not found")
     store.update_task(task_id,stop_requested=1)
     store.event(task_id,"STOP_REQUESTED","收到停止请求")
+    agent_loop.request_stop(task_id)
     return {"ok":True}
 
 

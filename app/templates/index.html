@@ -37,10 +37,10 @@
       <form id="createForm">
         <div class="form-grid">
           <label>任务名称<input id="taskTitle" value="订单服务延迟根因分析" maxlength="160" required></label>
-          <label>执行模式<select id="taskMode"><option value="demo">内置演示模式（无需 API Key）</option><option value="llm">真实模型模式（OpenAI 兼容接口）</option></select></label>
+          <label>执行模式<select id="taskMode"><option value="demo">内置演示模式（无需 API Key）</option><option value="llm">真实模型模式（OpenAI 兼容接口）</option><option value="opencode">OpenCode V2（平台控制调查循环）</option></select></label>
         </div>
         <label>调查目标<textarea id="taskQuestion" rows="3" required>分析订单服务最近十分钟 P99 响应延迟升高的原因。请建立竞争假设，收集指标、Trace 和日志证据，主动寻找反证，验证最可能的根因，并明确说明仍然存在的不确定性。</textarea></label>
-        <div class="form-foot"><small>演示模式使用本地模拟观测数据，不连接真实生产环境。</small><button class="btn primary" type="submit">＋ 创建并开始调查</button></div>
+        <div class="form-foot"><div><small>所有模式的调查工具当前都使用模拟数据，不连接真实生产环境。</small><div id="opencodeConnection" class="hide"><button type="button" id="checkOpenCode" class="btn ghost">检查 OpenCode 连接</button> <span id="opencodeState" class="muted" role="status"></span></div></div><button class="btn primary" type="submit">＋ 创建并开始调查</button></div>
       </form>
     </section>
 
@@ -64,6 +64,7 @@
             <div><div class="eyebrow">TASK DETAIL</div><h2 id="detailTitle"></h2><p id="detailQuestion"></p></div>
             <div class="detail-actions"><span id="detailStatus" class="status"></span><button id="stopBtn" class="btn danger hide">停止</button></div>
           </div>
+          <div id="runtimeInfo" class="muted"></div>
           <div class="tabs">
             <button class="tab active" data-tab="overview">总览</button>
             <button class="tab" data-tab="causal">因果链</button>

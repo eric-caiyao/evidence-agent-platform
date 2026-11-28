@@ -13,3 +13,13 @@ OPENAI_BASE_URL = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstr
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "")
 LLM_CONFIGURED = bool(OPENAI_API_KEY and OPENAI_MODEL)
+
+# OpenCode runs as a separately authenticated local service. Credentials stay server-side.
+OPENCODE_BASE_URL = os.getenv("OPENCODE_BASE_URL", "").rstrip("/")
+OPENCODE_USERNAME = os.getenv("OPENCODE_USERNAME", "opencode")
+OPENCODE_PASSWORD = os.getenv("OPENCODE_PASSWORD", "")
+OPENCODE_MODEL = os.getenv("OPENCODE_MODEL", "")
+OPENCODE_AGENT = os.getenv("OPENCODE_AGENT", "evidence-decision")
+OPENCODE_DIRECTORY = os.getenv("OPENCODE_DIRECTORY", str(ROOT / "data" / "opencode-workspace"))
+OPENCODE_TIMEOUT = float(os.getenv("OPENCODE_TIMEOUT", "120"))
+OPENCODE_CONFIGURED = bool(OPENCODE_BASE_URL)

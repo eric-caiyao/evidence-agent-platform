@@ -98,7 +98,7 @@ class CausalWorkspace:
                 try:
                     timestamp(raw_field(observations[evidence[eid]["observation_id"]]["raw"], field))
                 except (KeyError, TypeError, IndexError, ValueError, AttributeError) as exc:
-                    raise ValueError("时间证据字段不存在或不是带日期、时区的有效时间") from exc
+                    raise ValueError(f"事件 {n['key']} 的时间字段 {field} 不存在或不是带日期、时区的有效时间") from exc
         for e in edges:
             a, b = e.get("source_key"), e.get("target_key")
             if a not in adjacency or b not in adjacency or a == b or (a, b) in pairs:
